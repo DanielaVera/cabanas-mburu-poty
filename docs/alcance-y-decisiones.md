@@ -76,14 +76,56 @@ También entra un buscador de huéspedes anteriores (nombre o documento) con not
 - **Sincronización iCal** con Booking, Airbnb y otras plataformas que usen el mismo formato.
 - Otras funciones que aparezcan con el uso: caja (ingresos y gastos), checklist de limpieza e inventario, guía del huésped en el mismo QR (Wi-Fi, mapa, normas, horarios), página pública de las cabañas.
 
-Los datos de la etapa 1 (canal, montos, fechas, origen del huésped) tienen que quedar guardados de forma que esas estadísticas se puedan armar después sin recargar el historial a mano.
+Los datos de la etapa 1 (canal, montos, fechas, origen del huésped) tienen que quedar guardados en MongoDB de forma que esas estadísticas se puedan armar después sin recargar el historial a mano.
 
 ## Stack previsto
 
 Cuando se construya la aplicación:
 
-- **Next.js** con **TypeScript**, **Tailwind CSS** y **shadcn/ui**.
+- **Next.js** con **React**, **TypeScript**, **Tailwind CSS** y **shadcn/ui**.
+- **MongoDB** con **Mongoose** para guardar cabañas, huéspedes y reservas.
 - Pensada para celular y computador. El dispositivo de uso diario se confirma en el relevamiento.
+
+### Datos
+
+La pantalla no habla con la base. El navegador llama a Next.js (Server Action o Route Handler) y el servidor abre MongoDB con la variable `MONGODB_URI` (una URL `mongodb+srv://…`). Esa conexión se reutiliza entre visitas. El celular no ve la URL.
+
+Tres colecciones:
+
+- **cabanas:** nombre, capacidad, precio por noche, estado (disponible, ocupada, por limpiar, en mantenimiento) y notas.
+- **huespedes:** nombre, documento, teléfono, ciudad, patente y notas internas. Sirve para buscar a alguien que vuelve.
+- **reservas:** cabaña (`ObjectId` hacia `cabanas`), fechas de entrada y salida, canal, código de la plataforma si existe, total, seña y saldo. El titular y los acompañantes van embebidos en la reserva, con los datos de esa estadía. El enlace del QR usa un `tokenCheckin` único de esa reserva.
+
+Al completar el formulario del QR se actualiza el array de huéspedes de la reserva y, si el documento ya existe, también la ficha en `huespedes`.
+
+```bash
+npm install mongoose
+```
+
+```ts
+const ReservaSchema = new mongoose.Schema({
+  cabanaId: { type: mongoose.Schema.Types.ObjectId, ref: "Cabana", required: true },
+  checkIn: { type: Date, required: true },
+  checkOut: { type: Date, required: true },
+  canal: {
+    type: String,
+    enum: ["whatsapp", "booking", "airbnb", "telefono", "otro"],
+    required: true,
+  },
+  total: Number,
+  sena: Number,
+  saldo: Number,
+  tokenCheckin: { type: String, required: true, unique: true },
+  huespedes: [
+    {
+      nombre: String,
+      documento: String,
+      telefono: String,
+      esTitular: Boolean,
+    },
+  ],
+});
+```
 
 ### Librerías de QR
 
@@ -106,8 +148,8 @@ Ejemplo de QR en la interfaz (enlace de check-in):
 ```tsx
 import { QRCodeSVG } from "qrcode.react";
 
-export function CheckinQR({ reservaId }: { reservaId: string }) {
-  const url = `https://ejemplo.com/checkin/${reservaId}`;
+export function CheckinQR({ tokenCheckin }: { tokenCheckin: string }) {
+  const url = `https://ejemplo.com/checkin/${tokenCheckin}`;
 
   return (
     <QRCodeSVG value={url} size={200} level="M" includeMargin />

@@ -4,6 +4,8 @@ Documentación de alcance para la aplicación web de reservas de **Cabañas Mubu
 
 Hoy este repositorio guarda las decisiones y las preguntas de relevamiento. No hay código de la aplicación todavía.
 
+La aplicación, cuando se construya, va en **Next.js** (React, TypeScript, Tailwind y shadcn/ui). Los datos van en **MongoDB** con **Mongoose**. El detalle está en el alcance.
+
 ## Documentos
 
 | Archivo | Para qué sirve |
